@@ -42,7 +42,7 @@ export const test = base.extend<ShopFixtures>({
     try { await use(prepared); }
     finally {
       const cleanup = await page.request.delete('/api/cart');
-      expect(cleanup.ok()).toBeTruthy();
+      expect(cleanup.ok()).toBe(true);
     }
   },
 });
