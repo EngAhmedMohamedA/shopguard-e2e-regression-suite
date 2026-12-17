@@ -53,5 +53,6 @@ For a repeatability check use `npx playwright test --project=regression --repeat
 
 ## Results, evidence and limitations
 
-Only commands actually run and their measured outcomes belong in `flakiness-log.md` and `defect-detection-report.md`. Evidence belongs in `docs/evidence/`; generated browser state, reports and `node_modules` are ignored. Mocked responses prove UI reactions to the documented API shape, not server correctness. Seeded mutations exercise the test oracle and do not modify the practice app. The shop data resets when its Docker database is recreated. No external staging host has been supplied, so staging has not been exercised.
+Real screenshots captured from the Playwright HTML reports and Trace Viewer are in `docs/evidence/`: a passing regression report, the 281-test repeat run, a seeded failure and its Trace Viewer. Generated browser state, reports and `node_modules` are ignored. Mocked responses prove UI reactions to the documented API shape, not server correctness. Seeded mutations exercise the test oracle and do not modify the practice app. The shop data resets when its Docker database is recreated. No external staging host has been supplied, so staging has not been exercised.
+
 
