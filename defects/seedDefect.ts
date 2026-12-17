@@ -21,6 +21,7 @@ export async function seedDefect(page: Page) {
   }
   if (defect === 'wrong-cart-total') {
     await page.route('**/api/cart', async (route: Route) => {
+      if (route.request().method() !== 'GET') return route.continue();
       const response = await route.fetch();
       const body = await response.json();
       body.total += 50;

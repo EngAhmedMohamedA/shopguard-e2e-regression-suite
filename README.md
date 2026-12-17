@@ -1,5 +1,7 @@
 # ShopGuard E2E Regression Suite
 
+![Passing Playwright HTML report](docs/evidence/passing-regression-report.png)
+
 Playwright + TypeScript checks for the AMIT practice e-shop. The suite uses the shop's documented seeded products and roles, page objects, a rooted product-card component, role storage states, Faker data, tagged smoke/regression runs, and an external seeded-defect fixture.
 
 ## Prerequisites and setup
@@ -22,7 +24,7 @@ On PowerShell, set a variable with `$env:TEST_ENV='local'`; on macOS/Linux use `
 
 ## Structure and design
 
-- `pages/` holds named locators and user-level actions; `components/ProductCard.ts` scopes every component locator to its root.
+- `pages/` holds named locators and user-level actions; `components/ProductCard.ts` scopes every component locator to its root. A test file uses `test.use({ storageState: 'playwright/.auth/admin.json' })` for the administrator role, while the two-role fixture opens the customer context alongside it.
 - `fixtures/` supplies page objects, an admin and customer context for two-role checks, an automatic defect injector, and a cart precondition fixture with `finally` cleanup.
 - `data/customerFactory.ts` makes unique checkout identities with Faker and supports partial overrides.
 - `tests/auth.setup.ts` authenticates customer and administrator once and saves ignored state files under `playwright/.auth/`.

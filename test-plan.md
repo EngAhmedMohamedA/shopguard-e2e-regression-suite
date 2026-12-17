@@ -2,6 +2,22 @@
 
 Behavior and locators below are taken from `apps/eshop/README.md`, `docs/API-REFERENCE.md`, and inspection of the downloaded practice app. P = priority; C = customer, A = administrator, G = guest. Smoke marks short release-blocking checks.
 
+## Observed application surface
+
+| Page / route | Access and observed behavior |
+|---|---|
+| `/`, `/products` | Guest, customer and administrator; product cards and build footer. |
+| `/search?q=mouse` | All roles; heading reflects query, cards for matching products, or `No products found`. |
+| `/products/1` to `/products/10` | All roles; product name, price and stock status. Product 8 is out of stock. |
+| `/cart`, `/checkout`, `/order-confirmation?id=…` | Guest checkout; cart rows and total, email submission, confirmed order number/total. |
+| `/login`, `/register` | Public login and registration forms. Invalid login returns `Invalid email or password`. |
+| `/account` | Customer or administrator; `My account` and welcome text. Guest is redirected to login. |
+| `/admin`, `/admin/orders`, `/admin/products`, `/admin/customers` | Administrator only; customers receive HTTP 403 and `Access denied`, guests go to login. |
+
+The README documents the synthetic practice accounts: customer `student@amit.test` / `Passw0rd!` and administrator `admin@amit.test` / `Admin123!`. Tests read optional overrides from the four `SHOP_*` environment variables; these sample credentials are not secrets and are not committed in state files.
+
+Observed accessible names and test IDs used by the suite: searchbox `Search products`, `product-card`, `product-card-price`, `product-price`, `stock-status`, `cart-count`, `cart-total`, `cart-line`, `order-number`, `order-total`, `admin-order`, and `build-number`. Search, products, cart and checkout UI traffic uses `GET /api/products`, `GET /api/products?q=…`, `GET/POST /api/cart`, `PATCH/DELETE /api/cart/items/:productId`, `POST /api/checkout`; sign-in uses `POST /api/login`; account uses `/api/me`; administration uses `/api/admin/orders` and `/api/admin/customers`. Endpoint shapes and roles were checked against the app README/API reference and the local running app.
+
 | ID | Acceptance criterion | Role | Priority | Smoke | Test |
 |---|---|---|---|---|---|
 | ES-01 | Product listing shows seeded inventory and named product cards. | G | P1 | Yes | product listing |

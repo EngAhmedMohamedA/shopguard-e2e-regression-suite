@@ -1,10 +1,42 @@
 import { test, expect } from '../fixtures';
 import { LoginPage } from '../pages/LoginPage';
+import { ShopPage } from '../pages/ShopPage';
 import { customerFactory } from '../data/customerFactory';
+
+const requirementByTitle: Record<string, string> = {
+  'the product listing shows the seeded shop inventory': 'ES-01',
+  'a product detail page shows the current mouse price': 'ES-02',
+  'an out of stock item is clearly marked': 'ES-03',
+  'search results include matching products only': 'ES-04',
+  'a product card opens its matching detail page': 'ES-05',
+  'a new guest cart shows its empty state': 'ES-06',
+  'the cart total reflects the prepared mouse quantity': 'ES-07',
+  'changing a cart quantity recalculates its total': 'ES-08',
+  'removing the only cart item restores the empty state': 'ES-09',
+  'checkout confirms an order with a unique customer email': 'ES-10',
+  'invalid credentials show the login error from an empty session': 'ES-11',
+  'the customer can open the account page': 'ES-12',
+  'the customer is denied access to the admin dashboard directly': 'ES-13',
+  'a guest visiting the account is redirected to login': 'ES-14',
+  'logout ends the customer session': 'ES-15',
+  'the administrator can open the dashboard': 'ES-16',
+  'the administrator can view the order management page': 'ES-16',
+  'a seeded sample order remains read only to administrators': 'ES-17',
+  'customer and administrator sessions expose only their own account links': 'ES-18',
+  'the admin dashboard link is available to administrators': 'ES-16',
+  'an empty mocked inventory displays its empty result': 'ES-19',
+  'a failed product request shows a readable error': 'ES-20',
+  'an unmatched search term has an explicit no results message': 'ES-21',
+  'the search query is represented in the results heading': 'ES-22',
+  'the footer exposes the running shop build number': 'ES-23',
+  'checkout accepts a unique generated visitor email': 'ES-24',
+  'checkout keeps a generated email visible before placing an order': 'ES-24',
+  'the product page adds one item and updates the cart badge': 'ES-07',
+};
 
 test.beforeEach(async ({}, testInfo) => {
   testInfo.annotations.push({ type: 'environment', description: process.env.TEST_ENV ?? 'local' });
-  testInfo.annotations.push({ type: 'project', description: testInfo.project.name });
+  testInfo.annotations.push({ type: 'requirement', description: requirementByTitle[testInfo.title] ?? 'ES-00' });
 });
 
 test.describe('Product discovery @smoke @regression', () => {
@@ -15,38 +47,38 @@ test.describe('Product discovery @smoke @regression', () => {
     await expect(productsPage.card('Wireless Mouse').price).toBeVisible();
   });
 
-  test('a product detail page shows the current mouse price', async ({ page }) => {
-    await page.goto('/products/1');
-    await expect(page.getByRole('heading', { name: 'Wireless Mouse' })).toBeVisible();
-    await expect(page.getByTestId('product-price')).toHaveText('EGP 450');
+  test('a product detail page shows the current mouse price', async ({ page, productsPage, shopPage }) => {
+    await shopPage.open(productsPage.productDetailRoute(1));
+    await expect(productsPage.productHeading('Wireless Mouse')).toBeVisible();
+    await expect(productsPage.productPrice).toHaveText('EGP 450');
   });
 
-  test('an out of stock item is clearly marked', async ({ page }) => {
-    await page.goto('/products/8');
-    await expect(page.getByRole('heading', { name: 'Webcam HD' })).toBeVisible();
-    await expect(page.getByTestId('stock-status')).toHaveText('Out of stock');
+  test('an out of stock item is clearly marked', async ({ productsPage, shopPage }) => {
+    await shopPage.open(productsPage.productDetailRoute(8));
+    await expect(productsPage.productHeading('Webcam HD')).toBeVisible();
+    await expect(productsPage.stockStatus).toHaveText('Out of stock');
   });
 
-  test('search results include matching products only', async ({ productsPage, page }) => {
+  test('search results include matching products only', async ({ productsPage }) => {
     await productsPage.open();
     await productsPage.searchFor('mouse');
-    await expect(page.getByRole('heading', { name: 'Search results' })).toBeVisible();
+    await expect(productsPage.searchResultsHeading).toBeVisible();
     await expect(productsPage.cards).toHaveCount(2);
     await expect(productsPage.cards).toContainText(['Wireless Mouse', 'Gaming Mouse']);
   });
 
-  test('a product card opens its matching detail page', async ({ productsPage, page }) => {
+  test('a product card opens its matching detail page', async ({ productsPage, shopPage }) => {
     await productsPage.open();
     await productsPage.card('Wireless Keyboard').name.click();
-    await expect(page).toHaveURL(/products\/2$/);
-    await expect(page.getByRole('heading', { name: 'Wireless Keyboard' })).toBeVisible();
+    await expect(shopPage.page).toHaveURL(/products\/2$/);
+    await expect(productsPage.productHeading('Wireless Keyboard')).toBeVisible();
   });
 });
 
 test.describe('Cart and checkout @regression', () => {
-  test('a new guest cart shows its empty state', async ({ cartPage, page }) => {
+  test('a new guest cart shows its empty state', async ({ cartPage }) => {
     await cartPage.open();
-    await expect(page.getByText('Your cart is empty.')).toBeVisible();
+    await expect(cartPage.emptyState).toBeVisible();
   });
 
   test('the cart total reflects the prepared mouse quantity', async ({ cartWithMouse, cartPage }) => {
@@ -54,44 +86,44 @@ test.describe('Cart and checkout @regression', () => {
     await expect(cartPage.total).toHaveText(`EGP ${cartWithMouse.total}`);
   });
 
-  test('changing a cart quantity recalculates its total', async ({ cartWithMouse, cartPage, page }) => {
+  test('changing a cart quantity recalculates its total', async ({ cartWithMouse, cartPage }) => {
     await cartPage.open();
-    await page.getByLabel('Quantity for Wireless Mouse').fill('3');
-    await page.getByLabel('Quantity for Wireless Mouse').press('Enter');
-    await expect(cartPage.total).toHaveText('EGP 1350');
+    const quantity = cartPage.quantity('Wireless Mouse');
+    await quantity.fill('3');
+    await quantity.press('Enter');
+    await expect(cartPage.total).toHaveText(`EGP ${(cartWithMouse.total / cartWithMouse.quantity) * 3}`);
   });
 
-  test('removing the only cart item restores the empty state', async ({ cartWithMouse, cartPage, page }) => {
+  test('removing the only cart item restores the empty state', async ({ cartWithMouse, cartPage }) => {
     await cartPage.open();
-    await page.getByRole('button', { name: 'Remove Wireless Mouse' }).click();
-    await expect(page.getByText('Your cart is empty.')).toBeVisible();
+    await cartPage.remove('Wireless Mouse').click();
+    await expect(cartPage.emptyState).toBeVisible();
   });
 
-  test('checkout confirms an order with a unique customer email', async ({ cartWithMouse, page }) => {
+  test('checkout confirms an order with a unique customer email', async ({ cartWithMouse, checkoutPage }) => {
     const customer = customerFactory();
     await test.step('submit the prepared cart with a unique contact email', async () => {
-      await page.goto('/checkout');
-      await page.getByLabel('Email').fill(customer.email);
-      await page.getByRole('button', { name: 'Place order' }).click();
+      await checkoutPage.open();
+      await checkoutPage.placeOrder(customer.email);
     });
     await test.step('verify the resulting order and total', async () => {
-      await expect(page.getByRole('heading', { name: 'Order confirmed' })).toBeVisible();
-      await expect(page.getByTestId('order-total')).toHaveText('EGP 900');
-      await expect(page.getByTestId('order-number')).toContainText('#');
+      await expect(checkoutPage.confirmed).toBeVisible();
+      await expect(checkoutPage.orderTotal).toHaveText(`EGP ${cartWithMouse.total}`);
+      await expect(checkoutPage.orderNumber).toContainText('#');
     });
   });
 
-  test('checkout keeps a generated email visible before placing an order', async ({ page }) => {
+  test('checkout keeps a generated email visible before placing an order', async ({ checkoutPage }) => {
     const customer = customerFactory();
-    await page.goto('/checkout');
-    await page.getByLabel('Email').fill(customer.email);
-    await expect(page.getByLabel('Email')).toHaveValue(customer.email);
+    await checkoutPage.open();
+    await checkoutPage.email.fill(customer.email);
+    await expect(checkoutPage.email).toHaveValue(customer.email);
   });
 
-  test('the product page adds one item and updates the cart badge', async ({ page }) => {
-    await page.goto('/products/2');
-    await page.getByRole('button', { name: 'Add to cart' }).click();
-    await expect(page.getByTestId('cart-count')).toHaveText('1');
+  test('the product page adds one item and updates the cart badge', async ({ page, productsPage, shopPage }) => {
+    await shopPage.open(productsPage.productDetailRoute(2));
+    await shopPage.button('Add to cart').click();
+    await expect(shopPage.testId('cart-count')).toHaveText('1');
   });
 });
 
@@ -99,109 +131,113 @@ test.describe('Authentication and customer account @smoke @regression', () => {
   test('invalid credentials show the login error from an empty session', async ({ guestPage }) => {
     const login = new LoginPage(guestPage);
     await login.open();
-    await login.signIn('missing-user@example.test', 'wrong-password');
+    await login.signIn(customerFactory().email, 'wrong-password');
     await expect(login.alert).toHaveText('Invalid email or password');
   });
 
-  test('the customer can open the account page', async ({ accountPage, page }) => {
+  test('the customer can open the account page', async ({ accountPage }) => {
     await accountPage.open();
-    await expect(page.getByRole('heading', { name: 'My account' })).toBeVisible();
-    await expect(page.getByText('Welcome back')).toBeVisible();
+    await expect(accountPage.heading).toBeVisible();
+    await expect(accountPage.welcome).toBeVisible();
   });
 
-  test('the customer is denied access to the admin dashboard directly', async ({ page }) => {
-    await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
-    await expect(page).toHaveURL(/admin$/);
+  test('the customer is denied access to the admin dashboard directly', async ({ shopPage }) => {
+    await shopPage.open('/admin');
+    await expect(shopPage.heading('Access denied')).toBeVisible();
+    await expect(shopPage.page).toHaveURL(/admin$/);
   });
 
   test('a guest visiting the account is redirected to login', async ({ guestPage }) => {
-    await guestPage.goto('/account');
-    await expect(guestPage).toHaveURL(/login/);
-    await expect(guestPage.getByRole('button', { name: 'Log in' })).toBeVisible();
+    const guest = new ShopPage(guestPage);
+    await guest.open('/account');
+    await expect(guest.page).toHaveURL(/login/);
+    await expect(guest.button('Log in')).toBeVisible();
   });
 
-  test('logout ends the customer session', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Log out' }).click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
-    await page.goto('/account');
-    await expect(page).toHaveURL(/login/);
+  test('logout ends the customer session', async ({ shopPage }) => {
+    await shopPage.open('/');
+    await shopPage.button('Log out').click();
+    await expect(shopPage.page).toHaveURL(/\/$/);
+    await expect(shopPage.link('Login')).toBeVisible();
+    await shopPage.open('/account');
+    await expect(shopPage.page).toHaveURL(/login/);
   });
 });
 
 test.describe('Administrator permissions @regression', () => {
-  test('the administrator can open the dashboard', async ({ adminPage }) => {
-    await adminPage.goto('/admin');
-    await expect(adminPage.getByRole('heading', { name: 'Admin dashboard' })).toBeVisible();
+  test.use({ storageState: 'playwright/.auth/admin.json' });
+
+  test('the administrator can open the dashboard', async ({ shopPage }) => {
+    await shopPage.open('/admin');
+    await expect(shopPage.heading('Admin dashboard')).toBeVisible();
   });
 
-  test('the administrator can view the order management page', async ({ adminPage }) => {
-    await adminPage.goto('/admin/orders');
-    await expect(adminPage.getByRole('heading', { name: 'Orders' })).toBeVisible();
+  test('the administrator can view the order management page', async ({ shopPage }) => {
+    await shopPage.open('/admin/orders');
+    await expect(shopPage.heading('Orders')).toBeVisible();
   });
 
-  test('a seeded sample order remains read only to administrators', async ({ adminPage }) => {
-    const response = await adminPage.request.patch('/api/admin/orders/100', { data: { status: 'shipped' } });
+  test('a seeded sample order remains read only to administrators', async ({ page }) => {
+    const response = await page.request.patch('/api/admin/orders/100', { data: { status: 'shipped' } });
     expect(response.status()).toBe(403);
     const body = await response.json();
     expect(body.error).toBe('SAMPLE_ORDER');
   });
 
-  test('customer and administrator sessions expose only their own account links', async ({ adminPage, customerPage }) => {
-    await customerPage.goto('/');
-    await adminPage.goto('/');
-    await expect(customerPage.getByRole('link', { name: 'Admin' })).toHaveCount(0);
-    await expect(adminPage.getByRole('link', { name: 'Admin' })).toBeVisible();
-    await expect(customerPage.getByRole('link', { name: 'My account' })).toBeVisible();
-    await expect(adminPage.getByRole('link', { name: 'My account' })).toBeVisible();
+  test('customer and administrator sessions expose only their own account links', async ({ shopPage, customerPage }) => {
+    const customer = new ShopPage(customerPage);
+    await customer.open('/');
+    await shopPage.open('/');
+    await expect(customer.link('Admin')).toHaveCount(0);
+    await expect(shopPage.link('Admin')).toBeVisible();
+    await expect(customer.link('My account')).toBeVisible();
+    await expect(shopPage.link('My account')).toBeVisible();
   });
 
-  test('the admin dashboard link is available to administrators', async ({ adminPage }) => {
-    await adminPage.goto('/admin');
-    await expect(adminPage.getByRole('link', { name: 'Admin' })).toBeVisible();
+  test('the admin dashboard link is available to administrators', async ({ shopPage }) => {
+    await shopPage.open('/admin');
+    await expect(shopPage.link('Admin')).toBeVisible();
   });
 });
 
 test.describe('Network resilient states @regression', () => {
-  test('an empty mocked inventory displays its empty result', async ({ page, productsPage }) => {
+  test('an empty mocked inventory displays its empty result', async ({ page, shopPage }) => {
     await page.route('**/api/products**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-    await page.goto('/search?q=mouse');
-    await expect(page.getByText('No products found')).toBeVisible();
+    await shopPage.open('/search?q=mouse');
+    await expect(shopPage.text('No products found')).toBeVisible();
   });
 
-  test('a failed product request shows a readable error', async ({ page, productsPage }) => {
+  test('a failed product request shows a readable error', async ({ page, productsPage, shopPage }) => {
     await page.route('**/api/products**', (route) => route.abort());
     await productsPage.open();
-    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(shopPage.alert()).toBeVisible();
   });
 
-  test('an unmatched search term has an explicit no results message', async ({ productsPage, page }) => {
+  test('an unmatched search term has an explicit no results message', async ({ productsPage, shopPage }) => {
     await productsPage.open();
     await productsPage.searchFor('no-such-item-unique');
-    await expect(page.getByText('No products found')).toBeVisible();
+    await expect(shopPage.text('No products found')).toBeVisible();
   });
 
-  test('the search query is represented in the results heading', async ({ productsPage, page }) => {
+  test('the search query is represented in the results heading', async ({ productsPage, shopPage }) => {
     await productsPage.open();
     await productsPage.searchFor('keyboard');
-    await expect(page.getByRole('heading', { name: 'Results for "keyboard"' })).toBeVisible();
+    await expect(shopPage.heading('Results for "keyboard"')).toBeVisible();
   });
 });
 
 test.describe('Run evidence @smoke @regression', () => {
-  test('the footer exposes the running shop build number', async ({ page }, testInfo) => {
-    await page.goto('/');
-    const build = page.getByTestId('build-number');
+  test('the footer exposes the running shop build number', async ({ shopPage }, testInfo) => {
+    await shopPage.open('/');
+    const build = shopPage.testId('build-number');
     await expect(build).toBeVisible();
     await testInfo.attach('shop-build.txt', { body: await build.innerText(), contentType: 'text/plain' });
   });
 
-  test('checkout accepts a unique generated visitor email', async ({ page }) => {
-    const customer = customerFactory({ name: 'QA Visitor' });
-    await page.goto('/checkout');
-    await page.getByLabel('Email').fill(customer.email);
-    await expect(page.getByLabel('Email')).toHaveValue(customer.email);
+  test('checkout accepts a unique generated visitor email', async ({ checkoutPage }) => {
+    const customer = customerFactory();
+    await checkoutPage.open();
+    await checkoutPage.email.fill(customer.email);
+    await expect(checkoutPage.email).toHaveValue(customer.email);
   });
 });
